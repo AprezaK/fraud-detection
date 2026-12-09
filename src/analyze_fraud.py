@@ -38,8 +38,12 @@ def summarize_results(scored: pd.DataFrame, chargebacks: pd.DataFrame) -> pd.Dat
         .sort_values("risk_label")
     )
 
-    known_fraud = scored.merge(chargebacks[["transaction_id"]], on="transaction_id", how="left", indicator=True)
-    known_fraud["is_chargeback"] = (known_fraud["_merge"] == "both").astype(int)
+    # Flag each transaction once, even if it has several chargeback records,
+    # so fraud counts and rates are never double-counted.
+    known_fraud = scored.copy()
+    known_fraud["is_chargeback"] = (
+        known_fraud["transaction_id"].isin(chargebacks["transaction_id"]).astype(int)
+    )
 
     fraud_by_label = (
         known_fraud.groupby("risk_label", as_index=False)
